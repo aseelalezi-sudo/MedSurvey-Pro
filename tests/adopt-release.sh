@@ -106,16 +106,10 @@ tar -xzf "$record/uploads.tar.gz" -C "$tmp/restored"
 cmp "$tmp/restored/public/proof.txt" "$legacy/storage/app/public/proof.txt"
 cmp "$tmp/restored/private/proof.txt" "$legacy/storage/app/private/proof.txt"
 [[ $root/current/.env -ef $legacy/.env && $root/current/storage -ef $legacy/storage ]]
-# This fixture has a verified compatible schema. Rehearse a gated rollback to the bootstrap.
-"$root/hooks/close" "$root/current"
-(cd "$root/current" && php artisan down)
-"$root/hooks/pause" "$root/current"
-ln -s "$previous" "$root/rollback"
-mv -Tf "$root/rollback" "$root/current"
-"$root/hooks/reload" "$previous"
-(cd "$previous" && php artisan up)
-curl -fsS "$HEALTH_URL" >/dev/null
-"$root/hooks/resume" "$previous"
-"$root/hooks/open" "$previous"
+# This fixture has a verified compatible schema. Use the production rollback command.
+if bash "$scripts/rollback-release.sh" "$root" "$record"; then exit 1; fi
+bash "$scripts/rollback-release.sh" "$root" "$record" --schema-compatible
+[[ $(realpath -e "$root/current") == "$previous" ]]
+if bash "$scripts/rollback-release.sh" "$root" "$record" --schema-compatible; then exit 1; fi
 [[ $(cat "$root/current/storage/app/public/proof.txt") == synthetic-upload ]]
 echo 'PASS: legacy adoption, real legacy BackupService, SQL and upload checksums, HTTP gate, activation and compatible rollback'
