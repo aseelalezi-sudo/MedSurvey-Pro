@@ -3,53 +3,57 @@
 namespace App\Events;
 
 use App\Models\SurveyResponse;
-use Illuminate\Broadcasting\Channel;
-use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
-use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Str;
 
-class SurveySubmitted implements ShouldBroadcast
+class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
-    use Dispatchable, InteractsWithSockets, SerializesModels;
+    use Dispatchable;
 
-    public $response;
+    public const QUEUE = 'medsurvey-live';
 
-    /**
-     * Create a new event instance.
-     */
+    public string $connection = 'database';
+
+    private readonly string $notification;
+
+    /** @var list<string> */
+    private readonly array $channels;
+
     public function __construct(SurveyResponse $response)
     {
-        $this->response = $response;
+        $this->notification = (string) Str::uuid();
+        $channels = ['surveys.system'];
+        if ($response->tenantId !== null) {
+            $tenant = 'surveys.tenant.'.$response->tenantId;
+            $channels[] = $tenant;
+            $channels[] = $tenant.'.department.'.hash('sha256', (string) $response->department);
+        }
+        $this->channels = $channels;
     }
 
     public function broadcastWhen(): bool
     {
         $connection = config('broadcasting.default');
 
-        return $connection !== null && config("broadcasting.connections.{$connection}.driver") !== 'null';
+        return in_array(config("broadcasting.connections.{$connection}.driver"), ['reverb', 'log'], true);
     }
 
-    /**
-     * Get the channels the event should broadcast on.
-     *
-     * @return array<int, Channel>
-     */
+    public function broadcastQueue(): string
+    {
+        return self::QUEUE;
+    }
+
+    /** @return list<PrivateChannel> */
     public function broadcastOn(): array
     {
-        $channels = [new PrivateChannel('surveys.system')];
-        if ($this->response->tenantId !== null) {
-            $tenantChannel = 'surveys.tenant.'.$this->response->tenantId;
-            $channels[] = new PrivateChannel($tenantChannel);
-            $channels[] = new PrivateChannel($tenantChannel.'.department.'.hash('sha256', (string) $this->response->department));
-        }
-
-        return $channels;
+        return array_map(fn (string $channel) => new PrivateChannel($channel), $this->channels);
     }
 
     public function broadcastWith(): array
     {
-        return ['id' => $this->response->id];
+        return ['notification' => $this->notification];
     }
 }

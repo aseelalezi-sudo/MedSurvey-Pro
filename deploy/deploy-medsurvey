@@ -22,7 +22,7 @@ test "$(realpath -e "$previous/.env")" = "$(realpath -e "$root/shared/.env")"
 [[ -z $(find -L "$root/shared/.env" -maxdepth 0 -perm /027 -print) ]]
 [[ -d "$previous/public" && ! -L "$previous/public" && ! -L "$root/shared/assets" ]]
 for cmd in git tar sha256sum composer npm php curl df awk mktemp gzip sed tee; do command -v "$cmd" >/dev/null; done
-for hook in check close pause reload resume open; do
+for hook in check close pause drain reload resume open; do
   path="$root/hooks/$hook"
   [[ -f $path && ! -L $path && -x $path && -z $(find "$path" -maxdepth 0 -perm /022 -print) ]]
 done
@@ -115,6 +115,7 @@ app "$previous" down
 test -f storage/framework/down
 pause_attempted=1
 hook pause "$previous"
+hook drain "$previous"
 phase=backup
 # Invoking the original release's service also supports the first upgrade
 # from releases predating the CLI's --print-path option.

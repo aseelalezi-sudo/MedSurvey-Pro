@@ -66,14 +66,14 @@ php -S 127.0.0.1:18764 "$tmp/router.php" > "$tmp/http.log" 2>&1 &
 server=$!
 export HEALTH_URL=http://127.0.0.1:18764/api/health
 for ((i=0;i<50;i++)); do if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then break; fi; sleep .1; done
-for name in check close pause reload resume open; do
+for name in check close pause drain reload resume open; do
  cat > "$root/hooks/$name" <<'HOOK'
 #!/bin/bash
 set -eu
 case $(basename "$0") in
  check) curl -fsS "$HEALTH_URL" >/dev/null;;
  close) touch "$ROOT/gate"; test "$(curl -sS -H 'X-QA-Public: 1' -w ' %{http_code}' "$HEALTH_URL")" = 'medsurvey-maintenance 503';;
- reload|resume|pause) test -e "$ROOT/gate";;
+ reload|resume|pause|drain) test -e "$ROOT/gate";;
  open) test -e "$ROOT/gate"; rm "$ROOT/gate"; curl -fsS -H 'X-QA-Public: 1' "$HEALTH_URL" >/dev/null;;
 esac
 HOOK

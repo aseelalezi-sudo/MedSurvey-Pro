@@ -27,5 +27,11 @@ with socket.create_connection(("127.0.0.1", 18080), timeout=5) as sock:
     message = json.loads(stream.read(length))
     assert message["event"] == {
         "established": "pusher:connection_established",
+        "disconnected": "pusher:connection_established",
         "refused": "pusher:error",
     }[expected]
+    if expected == "disconnected":
+        print("connected", flush=True)
+        sock.settimeout(30)
+        header = stream.read(2)
+        assert not header or header[0] & 15 == 8, "Expected Reverb shutdown to close the active socket"

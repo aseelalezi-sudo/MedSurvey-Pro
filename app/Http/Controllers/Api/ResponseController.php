@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Events\SurveySubmitted;
 use App\Http\Requests\SubmitSurveyResponseRequest;
 use App\Models\SurveyResponse;
 use App\Models\User;
 use App\Services\ResponseService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class ResponseController
@@ -60,12 +58,6 @@ class ResponseController
             }
 
             return $this->duplicateOrConflict($existing, $user);
-        }
-
-        try {
-            event(new SurveySubmitted($response));
-        } catch (\Throwable $e) {
-            Log::warning('Broadcasting SurveySubmitted event failed: '.$e->getMessage());
         }
 
         return response()->json($this->responsePayload($response, false), 201);

@@ -176,6 +176,17 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
 
     env:
+      BROADCAST_CONNECTION: reverb
+      REVERB_APP_ID: e2e
+      REVERB_APP_KEY: local-e2e-key
+      REVERB_APP_SECRET: synthetic-e2e-secret
+      REVERB_HOST: 127.0.0.1
+      REVERB_PORT: 19101
+      REVERB_SCHEME: http
+      REVERB_ALLOWED_ORIGINS: 127.0.0.1
+      VITE_ENABLE_BROADCASTING: 'true'
+      VITE_REVERB_APP_KEY: local-e2e-key
+      VITE_REVERB_PORT: 19101
       APP_ENV: testing
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       APP_DEBUG: true
