@@ -16,6 +16,18 @@
 
 نفّذ فقط في النافذة المعتمدة وباسم حساب النشر. ثبّت `realtime-profile.sh` من الإصدار المعتمد في `/usr/local/lib/medsurvey/` مع ملكية المسؤول ووضع `0750`. احفظ نسخ `.env` و`site.conf` الحالية في مساحة التعافي الخاصة. تأكد من عدم وجود عملية نشر أخرى خلال تغيير التهيئة بين الأمرين.
 
+إذا كانت قيم Reverb فارغة كما في جرد البداية، ولّدها مرة واحدة في مجلد المشغّل الخاص خارج Git باستخدام الأوامر التالية. انقل القيم إداريًا إلى ملف التهيئة الخاص وصدّر المفتاح العام فقط لبناء Vite. إذا كانت القيم موجودة، استعملها.
+
+```bash
+umask 077
+new_reverb_env=$(mktemp "$HOME/medsurvey-reverb.XXXXXXXX")
+{
+  printf 'REVERB_APP_ID=%s\n' "$(openssl rand -hex 12)"
+  printf 'REVERB_APP_KEY=%s\n' "$(openssl rand -hex 20)"
+  printf 'REVERB_APP_SECRET=%s\n' "$(openssl rand -hex 32)"
+} > "$new_reverb_env"
+```
+
 ```bash
 bash /usr/local/lib/medsurvey/realtime-profile.sh quiesce
 # تحت البوابة، طبّق .env الموافق عليه: BROADCAST_CONNECTION=reverb.

@@ -16,6 +16,8 @@ export REVERB_APP_ID=ci REVERB_APP_KEY=fixture REVERB_APP_SECRET=fixture-secret
 export REVERB_HOST=127.0.0.1 REVERB_PORT=18082 REVERB_SCHEME=http REVERB_ALLOWED_ORIGINS=allowed.test
 export BROADCAST_CONNECTION=reverb QUEUE_CONNECTION=database DB_QUEUE=medsurvey-live DB_QUEUE_RETRY_AFTER=90
 mkdir -p "$tmp/releases"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost \
+    -keyout "$tmp/tls.key" -out "$tmp/tls.crt" 2>/dev/null
 mkdir -p "$tmp/releases/previous" "$tmp/releases/active" "$tmp/shared" "$tmp/recovery/attempt" "$tmp/hooks"
 chmod 700 "$tmp/recovery" "$tmp/recovery/attempt"
 touch "$tmp/shared/.env"
@@ -58,6 +60,12 @@ http {
   uwsgi_temp_path $tmp/uwsgi;
   scgi_temp_path $tmp/scgi;
   server { listen 127.0.0.1:18080; include $tmp/public.inc; }
+  server {
+    listen 127.0.0.1:18083 ssl;
+    ssl_certificate $tmp/tls.crt;
+    ssl_certificate_key $tmp/tls.key;
+    include $tmp/public.inc;
+  }
   include $tmp/private.conf;
 }
 EOF
@@ -89,6 +97,8 @@ curl -fsS "$origin" | php -r 'exit(json_decode(stream_get_contents(STDIN),true)[
 curl -fsS "$public/api/health" >/dev/null
 python3 tests/ws-probe.py allowed.test established
 python3 tests/ws-probe.py refused.test refused
+python3 tests/ws-probe.py allowed.test established "$tmp/tls.crt"
+python3 tests/ws-probe.py refused.test refused "$tmp/tls.crt"
 python3 tests/ws-probe.py allowed.test disconnected > "$tmp/socket" &
 live_socket=$!
 for ((i=0;i<60;i++)); do [[ -s $tmp/socket ]] && break; sleep .05; done

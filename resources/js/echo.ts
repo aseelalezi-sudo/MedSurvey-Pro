@@ -19,7 +19,7 @@ export function startRealtime(root: HTMLElement): void {
     loggedOut = true;
     stop();
   };
-  const mount = () => {
+  const mount = (restored = false) => {
     if (dispose || loggedOut) return;
 
     const https = window.location.protocol === 'https:';
@@ -45,7 +45,7 @@ export function startRealtime(root: HTMLElement): void {
     let pending = false;
     let timer: number | undefined;
     let subscribed = false;
-    let hadOutage = false;
+    let hadOutage = restored;
     let interaction = Date.now();
 
     const refresh = () => {
@@ -111,7 +111,7 @@ export function startRealtime(root: HTMLElement): void {
   };
 
   window.addEventListener('pagehide', stop);
-  window.addEventListener('pageshow', mount);
+  window.addEventListener('pageshow', (event) => mount(event.persisted));
   window.addEventListener('storage', (event) => {
     if (event.key === logoutKey) logout();
   });
