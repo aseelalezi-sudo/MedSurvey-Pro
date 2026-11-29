@@ -10,7 +10,8 @@ on:
     branches: [ "main", "fix/production-hardening-and-deployment-reliability" ]
 
 jobs:
-  backend:
+  backend_matrix:
+    name: Backend (PHP ${{ matrix.php }}, MySQL ${{ matrix.mysql.version }})
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -115,7 +116,8 @@ jobs:
       - name: Verify native backup and isolated restore
         run: python3 tests/mysql-native-roundtrip.py "${{ matrix.mysql.image }}"
 
-  frontend:
+  frontend_matrix:
+    name: Frontend (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -159,6 +161,28 @@ jobs:
 
       - name: Run Prettier Check
         run: npm run format:check
+
+  # Branch protection requires these exact, stable names. A failed, skipped or
+  # cancelled matrix must never satisfy its gate.
+  backend:
+    runs-on: ubuntu-24.04
+    needs: backend_matrix
+    if: ${{ always() }}
+    steps:
+      - name: Require the entire PHP and MySQL matrix to pass
+        env:
+          MATRIX_RESULT: ${{ needs.backend_matrix.result }}
+        run: test "$MATRIX_RESULT" = success
+
+  frontend:
+    runs-on: ubuntu-24.04
+    needs: frontend_matrix
+    if: ${{ always() }}
+    steps:
+      - name: Require both Node versions to pass
+        env:
+          MATRIX_RESULT: ${{ needs.frontend_matrix.result }}
+        run: test "$MATRIX_RESULT" = success
 
   e2e:
     # Playwright 1.60 does not support Ubuntu 26.04 used by ubuntu-latest.
