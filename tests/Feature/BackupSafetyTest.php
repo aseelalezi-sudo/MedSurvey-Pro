@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Settings;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\BackupService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\File;
 use Tests\Feature\Concerns\CreatesTestData;
 use Tests\TestCase;
 
@@ -134,6 +136,41 @@ class BackupSafetyTest extends TestCase
 
         $resp = $this->post(route('dashboard.backups.verify', ['filename' => 'nonexistent_backup.sql']));
         $resp->assertRedirect();
+    }
+
+    public function test_backup_storage_rejects_public_paths(): void
+    {
+        config(['medsurvey.backup.backup_dir' => public_path()]);
+
+        $this->expectExceptionMessage('Backup directory must be outside public storage');
+
+        app(BackupService::class)->create();
+    }
+
+    public function test_backup_browser_only_exposes_regular_sql_files(): void
+    {
+        $directory = storage_path('framework/testing/backup-browser-'.bin2hex(random_bytes(6)));
+        config(['medsurvey.backup.backup_dir' => $directory]);
+        File::ensureDirectoryExists($directory);
+        File::put($directory.'/fixture.sql', 'CREATE TABLE synthetic (id int);');
+        File::put($directory.'/fixture.txt', 'synthetic file');
+        if (PHP_OS_FAMILY !== 'Windows') {
+            symlink($directory.'/fixture.txt', $directory.'/reference.sql');
+        }
+
+        try {
+            $service = app(BackupService::class);
+            $this->assertSame(['fixture.sql'], $service->list()['backups']->pluck('filename')->all());
+            $this->assertSame($directory.DIRECTORY_SEPARATOR.'fixture.sql', $service->download('fixture.sql'));
+
+            $this->actingAs($this->adminUser);
+            $this->get(route('dashboard.backups.download', 'fixture.txt'))->assertRedirect();
+            if (PHP_OS_FAMILY !== 'Windows') {
+                $this->get(route('dashboard.backups.download', 'reference.sql'))->assertRedirect();
+            }
+        } finally {
+            File::deleteDirectory($directory);
+        }
     }
 
     public function test_destroy_backup_rejects_nonexistent_filename(): void

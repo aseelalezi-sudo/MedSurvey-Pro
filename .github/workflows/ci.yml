@@ -1,21 +1,32 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "fix/production-hardening-and-deployment-reliability" ]
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        php: ['8.2', '8.3']
+        mysql:
+          - version: '8.0.46'
+            image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+          - version: '8.4.13'
+            image: mysql:8.4.13@sha256:8c233bad33d520a7aae1c1e619c3a9775f4a1ba2d463d692fada04ec7f40be00
 
     services:
       mysql:
-        image: mysql:8.0
+        image: ${{ matrix.mysql.image }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: yes
-          MYSQL_DATABASE: medsurvey_testing
+          MYSQL_DATABASE: medsurvey_pro_test
         ports:
           - 3306:3306
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=3
@@ -27,7 +38,8 @@ jobs:
       DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
       DB_PORT: 3306
-      DB_DATABASE: medsurvey_testing
+      DB_DATABASE: medsurvey_pro_test
+      DB_EXPECTED_MYSQL_VERSION: ${{ matrix.mysql.version }}
       DB_USERNAME: root
       DB_PASSWORD: ''
       JWT_SECRET: ci-jwt-secret
@@ -36,11 +48,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ matrix.php }}
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_mysql, bcmath, soap, intl, gd, exif, iconv, sodium
           coverage: none
 
@@ -50,8 +64,30 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-ansi --no-interaction --no-progress --prefer-dist
 
+      - name: Validate and audit locked PHP dependencies
+        run: |
+          composer validate
+          composer audit --locked
+
+      - name: Exercise release success and failure paths
+        run: bash tests/deploy-release.sh
+
+      - name: Inspect the queue and rehearse an offline recovery using synthetic data
+        if: matrix.php == '8.2' && matrix.mysql.version == '8.0.46'
+        run: |
+          docker pull $(cat deploy/ubuntu/mysql-recovery-image.txt)
+          bash tests/ubuntu-field-audit.sh
+
+      - name: Rehearse legacy cutover and compatible rollback
+        env:
+          DB_DATABASE: pr23_transition_test
+          CHECK_WEB_PERMISSIONS: '1'
+        run: |
+          mysql -h "$DB_HOST" -u "$DB_USERNAME" -e 'CREATE DATABASE pr23_transition_test'
+          sudo -n -E runuser -u "$(id -un)" -g www-data -- env PATH="$PATH" bash tests/adopt-release.sh . "$(git rev-parse cc226bf)" "$(git rev-parse HEAD)"
+
       - name: Prepare Laravel
-        run: chmod -R 777 storage bootstrap/cache
+        run: chmod -R u+rwX storage bootstrap/cache
 
       - name: Run migrations
         run: php artisan migrate -q --no-ansi --no-interaction --env=testing
@@ -59,14 +95,31 @@ jobs:
       - name: Seed roles and permissions
         run: php artisan db:seed --class=Database\\Seeders\\RolesAndPermissionsSeeder --no-ansi --no-interaction --env=testing
 
+      - name: Exercise the Ubuntu FPM, Supervisor and WebSocket configuration
+        if: matrix.php == '8.2'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nginx-light supervisor
+          if ! test -x /usr/sbin/php-fpm8.2; then
+            sudo add-apt-repository -y ppa:ondrej/php
+            sudo apt-get install -y -qq php8.2-fpm
+          fi
+          bash tests/ubuntu-ingress.sh
+
       - name: Run Pint
         run: composer run pint:test
 
       - name: Run Laravel tests
         run: php artisan test
 
+      - name: Verify native backup and isolated restore
+        run: python3 tests/mysql-native-roundtrip.py "${{ matrix.mysql.image }}"
+
   frontend:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22', '24']
 
     steps:
       - uses: actions/checkout@v7
@@ -74,14 +127,26 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install NPM dependencies
         run: npm ci
 
+      - name: Audit locked npm dependencies
+        run: |
+          npm audit
+          npm audit --omit=dev
+
       - name: Build frontend
         run: npm run build
+
+      - name: Verify generated PWA assets and a clean checkout
+        run: |
+          test -s public/sw.js
+          test -s public/manifest.webmanifest
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
 
       - name: Run Vitest
         run: npm test
@@ -102,7 +167,7 @@ jobs:
 
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: yes
           MYSQL_DATABASE: medsurvey_testing
@@ -137,7 +202,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
 
       - name: Copy .env
@@ -153,7 +218,7 @@ jobs:
         run: npm run build
 
       - name: Prepare Laravel
-        run: chmod -R 777 storage bootstrap/cache
+        run: chmod -R u+rwX storage bootstrap/cache
 
       - name: Run migrations
         run: php artisan migrate -q --no-ansi --no-interaction --env=testing
@@ -165,7 +230,9 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run Playwright E2E
-        run: npm run test:e2e
+        run: |
+          mysql -h "$DB_HOST" -u "$DB_USERNAME" -e 'CREATE DATABASE medsurvey_pro_e2e'
+          npm run test:e2e
 
   mobile:
     runs-on: ubuntu-latest
