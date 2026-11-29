@@ -47,9 +47,10 @@ class BackupService
     {
         $backupDir = $this->backupDir();
         File::ensureDirectoryExists($backupDir);
+        $this->assertPrivateDirectory($backupDir);
 
         $backups = collect(File::files($backupDir))
-            ->filter(fn ($file) => str_ends_with($file->getFilename(), '.sql') || str_ends_with($file->getFilename(), '.sql.gz'))
+            ->filter(fn ($file) => $file->isFile() && ! $file->isLink() && $this->isBackupName($file->getFilename()))
             ->sortByDesc(fn ($file) => $file->getMTime())
             ->map(fn ($file) => $this->fileInfo($file->getPathname()))
             ->values();
@@ -75,6 +76,7 @@ class BackupService
     {
         $backupDir = $this->backupDir();
         File::ensureDirectoryExists($backupDir);
+        $this->assertPrivateDirectory($backupDir);
 
         $stem = 'medsurvey_backup_'.now()->format('Ymd_His').'_'.bin2hex(random_bytes(6));
         $filename = $stem.'.sql';
@@ -189,17 +191,16 @@ class BackupService
     public function verifyExternalPath(string $filepath): string
     {
         $backupDir = $this->backupDir();
+        if (is_link($filepath) || ! is_file($filepath)) {
+            throw new \RuntimeException('Backup file not found');
+        }
         $cleanPath = realpath($filepath) ?: $filepath;
 
         if (! $this->isWithinDirectory($backupDir, $cleanPath)) {
             throw new \RuntimeException('File is outside the configured backup directory');
         }
 
-        if (! File::exists($cleanPath)) {
-            throw new \RuntimeException('Backup file not found');
-        }
-
-        if (! str_ends_with($cleanPath, '.sql.gz') && ! str_ends_with($cleanPath, '.sql')) {
+        if (! $this->isBackupName(basename($cleanPath))) {
             throw new \RuntimeException('Expected a .sql or .sql.gz backup file');
         }
 
@@ -285,12 +286,39 @@ class BackupService
             ? $dir
             : base_path(trim($dir, '/\\'));
 
+        $this->assertPrivateDirectory($resolved);
+
         return $resolved;
     }
 
     private function backupPath(string $filename): string
     {
-        return $this->backupDir().DIRECTORY_SEPARATOR.basename($filename);
+        if (! $this->isBackupName($filename)) {
+            throw new \RuntimeException('Expected a .sql or .sql.gz backup filename');
+        }
+
+        $path = $this->backupDir().DIRECTORY_SEPARATOR.$filename;
+        if (is_link($path) || (file_exists($path) && ! is_file($path))) {
+            throw new \RuntimeException('Backup file not found');
+        }
+
+        return $path;
+    }
+
+    private function isBackupName(string $filename): bool
+    {
+        return strpbrk($filename, '/\\:') === false
+            && ! preg_match('/[\x00-\x1f\x7f]/', $filename)
+            && (str_ends_with($filename, '.sql') || str_ends_with($filename, '.sql.gz'));
+    }
+
+    private function assertPrivateDirectory(string $directory): void
+    {
+        $publicDisk = config('filesystems.disks.public.root');
+        if ($this->isWithinDirectory(public_path(), $directory)
+            || ($publicDisk && $this->isWithinDirectory($publicDisk, $directory))) {
+            throw new \RuntimeException('Backup directory must be outside public storage');
+        }
     }
 
     private function isWithinDirectory(string $parent, string $child): bool

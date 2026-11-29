@@ -41,7 +41,15 @@ Install a pinned copy of the release controller outside the checkout. Preserve t
 
 Run `deploy-medsurvey` under the deployment account after approval. Verify the private record in `ROOT/recovery`, the active release, protected pages and service states. The gate remains closed through the internal health probe and consumer resume. After a partial failure inspect both gate state and service state explicitly. Where recovery is inconclusive, leave ingress closed.
 
-For a compatible manual rollback, hold the **same** lock for the whole operation (`exec 9>>"$ROOT/deploy.lock"; flock -n 9` in a dedicated operator shell). Read the private record's previous and release files; confirm that current resolves to the failed release and previous is an existing, unmodified direct child of releases. Close and drain, enter maintenance, pause consumers, create a fresh private symlink to previous on the same filesystem and atomically rename it over current using `mv -Tf`. Reload FPM, run `artisan up` behind the gate, check the private database-backed endpoint and fixture workflow, resume consumers and finally open ingress. Release the lock when done. After schema changes prove backward compatibility before switching. Otherwise repair forward or get explicit authorization for a coordinated SQL **and uploads** restore after rehearsing it on a separate database. Restoring can discard changes made after the backup.
+For an approved code rollback, verify that the previous release can use the active schema and unmodified shared storage and environment. Use the exact private record printed by the deployer. From the deployment account, load the protected site configuration and export the private readiness URL.
+
+```bash
+source /etc/medsurvey-deploy/site.conf
+export HEALTH_URL PHP_CLI
+bash /usr/local/lib/medsurvey/rollback-release.sh "$DEPLOY_ROOT" "$RECOVERY_RECORD" --schema-compatible
+```
+
+Install the rollback script from the reviewed revision alongside the deployment controller. It takes the same deployment lock, checks the record against the active release, and moves the release pointer behind the drained gate. It reloads FPM, checks readiness before and after resuming consumers, then opens ingress. A failed check leaves the gate closed for operator review. When schema compatibility is uncertain, keep the gate closed and repair forward, or obtain separate authorization for a coordinated SQL and uploads restore after rehearsing it on an independent database. Restoring can discard changes made after the backup.
 
 ## Retention
 
