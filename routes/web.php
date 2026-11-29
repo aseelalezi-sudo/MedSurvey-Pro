@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\PublicSurveyController;
 use App\Http\Controllers\Web\ResponseController;
 use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SurveyController;
+use App\Http\Controllers\Web\SurveyRealtimeAuthController;
 use App\Http\Controllers\Web\TenantController;
 use App\Http\Controllers\Web\TicketController;
 use App\Http\Controllers\Web\UserManagementController;
@@ -58,7 +59,12 @@ Route::middleware('guest')->group(function (): void {
 
 Route::post('/logout', [AuthSessionController::class, 'destroy'])
     ->middleware('auth')
+    ->block(10, 5)
     ->name('logout');
+
+Route::post('/broadcasting/auth', SurveyRealtimeAuthController::class)
+    ->middleware('throttle:60,1')
+    ->block(10, 5);
 
 Route::get('/survey-selection', [PublicSurveyController::class, 'selection'])->name('survey.selection');
 Route::get('/survey/info', [PublicSurveyController::class, 'info'])->name('survey.info');

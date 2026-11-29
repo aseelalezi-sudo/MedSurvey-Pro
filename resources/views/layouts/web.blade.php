@@ -12,9 +12,14 @@
   $secondaryG = hexdec(substr($secondaryHex, 2, 2));
   $secondaryB = hexdec(substr($secondaryHex, 4, 2));
   $showLanguageToggle = ($settings['appearance']['showLanguageToggle'] ?? true) !== false;
+  $realtimeChannel = config('broadcasting.default') === 'reverb'
+    && auth()->user()
+    && request()->routeIs('dashboard.index', 'dashboard.reports', 'dashboard.predictive', 'dashboard.hall-of-fame', 'dashboard.responses', 'dashboard.surveys')
+      ? \App\Support\SurveyRealtime::channel(auth()->user())
+      : null;
 @endphp
 <!doctype html>
-<html @if(request()->routeIs('dashboard.*')) data-dashboard-page="{{ \Illuminate\Support\Str::after(request()->route()->getName(), 'dashboard.') }}" @endif lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
+<html @if(request()->routeIs('dashboard.*')) data-dashboard-page="{{ \Illuminate\Support\Str::after(request()->route()->getName(), 'dashboard.') }}" @endif @if($realtimeChannel) data-realtime-channel="{{ $realtimeChannel }}" data-realtime-auth="/broadcasting/auth" @endif lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

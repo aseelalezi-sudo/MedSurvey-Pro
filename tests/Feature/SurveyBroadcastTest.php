@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Feature\Concerns\CreatesTestData;
 use Tests\TestCase;
 
@@ -36,7 +37,8 @@ class SurveyBroadcastTest extends TestCase
         ]);
 
         $this->actingAs($a);
-        $subscribe($first)->assertOk()->assertJsonStructure(['auth']);
+        $signed = $subscribe($first)->assertOk()->assertJsonStructure(['auth', 'channel_data'])->json();
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', json_decode($signed['channel_data'], true)['user_id']);
         $this->post('/logout')->assertRedirect(route('login'));
         $subscribe($first)->assertForbidden();
         $this->actingAs($b);
@@ -52,15 +54,23 @@ class SurveyBroadcastTest extends TestCase
         event(new SurveySubmitted($response));
         $this->assertDatabaseCount('jobs', 0);
 
-        config(['broadcasting.default' => 'log', 'queue.connections.database.queue' => 'medsurvey-live']);
-        app('queue')->connection('database')->pushOn('legacy', new BroadcastEvent(new SurveySubmitted($response)));
-        $this->assertDatabaseHas('jobs', ['queue' => 'legacy', 'attempts' => 0]);
+        config(['broadcasting.default' => 'log', 'queue.default' => 'sync', 'queue.connections.database.queue' => 'default']);
+        app('queue')->connection('database')->pushOn('default', new BroadcastEvent(new SurveySubmitted($response)));
+        $this->assertDatabaseHas('jobs', ['queue' => 'default', 'attempts' => 0]);
+        DB::beginTransaction();
         event(new SurveySubmitted($response));
+        $this->assertDatabaseMissing('jobs', ['queue' => 'medsurvey-live']);
+        DB::rollBack();
+        $this->assertDatabaseMissing('jobs', ['queue' => 'medsurvey-live']);
+        DB::beginTransaction();
+        event(new SurveySubmitted($response));
+        $this->assertDatabaseMissing('jobs', ['queue' => 'medsurvey-live']);
+        DB::commit();
         $this->assertDatabaseHas('jobs', ['queue' => 'medsurvey-live']);
 
         $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'medsurvey-live', '--once' => true, '--tries' => 1])->assertSuccessful();
         $this->assertDatabaseMissing('jobs', ['queue' => 'medsurvey-live']);
-        $this->assertSame(1, DB::table('jobs')->where('queue', 'legacy')->where('attempts', 0)->count());
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'default')->where('attempts', 0)->count());
         $this->assertDatabaseCount('failed_jobs', 0);
     }
 
@@ -72,7 +82,9 @@ class SurveyBroadcastTest extends TestCase
         $admin = $this->userWithRole('admin', ['tenantId' => $second->id]);
         $event = new SurveySubmitted(new SurveyResponse(['id' => 'r1', 'tenantId' => $first->id, 'department' => 'A', 'patientName' => 'Sample']));
         $department = hash('sha256', 'A');
-        $this->assertSame(['id' => 'r1'], $event->broadcastWith());
+        $this->assertSame(['notification'], array_keys($event->broadcastWith()));
+        $this->assertTrue(Str::isUuid($event->broadcastWith()['notification']));
+        $this->assertSame($event->broadcastWith(), (clone $event)->broadcastWith());
         $this->assertSame([
             'private-surveys.system',
             'private-surveys.tenant.'.$first->id,

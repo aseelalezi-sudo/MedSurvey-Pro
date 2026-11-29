@@ -1,6 +1,6 @@
 <!-- Delete Confirmation Modal -->
     <div
-      x-show="deleteModal.show"
+      x-show="deleteModal.show" data-realtime-pause
       x-transition.opacity.duration.200ms
       style="display: none;"
       class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"

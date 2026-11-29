@@ -1,24 +1,13 @@
 <?php
 
+use App\Models\User;
+use App\Support\SurveyRealtime;
 use Illuminate\Support\Facades\Broadcast;
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return $user->id === $id;
-});
+Broadcast::channel('App.Models.User.{id}', fn (User $user, string $id) => $user->id === $id);
 
-Broadcast::channel('surveys.system', function ($user) {
-    return $user->isSystemAdmin();
-});
+Broadcast::channel('surveys.system', fn (User $user) => SurveyRealtime::channel($user) === 'surveys.system');
 
-Broadcast::channel('surveys.tenant.{tenantId}', function ($user, string $tenantId) {
-    return $user->tenantId === $tenantId
-        && $user->can('responses.view')
-        && ! in_array($user->role, ['head_of_department', 'staff'], true);
-});
+Broadcast::channel('surveys.tenant.{tenantId}', fn (User $user, string $tenantId) => SurveyRealtime::channel($user) === 'surveys.tenant.'.$tenantId);
 
-Broadcast::channel('surveys.tenant.{tenantId}.department.{department}', function ($user, string $tenantId, string $department) {
-    return $user->tenantId === $tenantId
-        && $user->can('responses.view')
-        && filled($user->department)
-        && hash('sha256', $user->department) === $department;
-});
+Broadcast::channel('surveys.tenant.{tenantId}.department.{department}', fn (User $user, string $tenantId, string $department) => SurveyRealtime::channel($user) === 'surveys.tenant.'.$tenantId.'.department.'.$department);

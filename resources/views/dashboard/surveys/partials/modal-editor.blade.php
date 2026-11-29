@@ -1,5 +1,5 @@
 <!-- Survey Editor Modal -->
-    <div x-show="showModal" style="display: none;" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto" @click.self="!isSaving && closeModal()">
+    <div x-show="showModal" data-realtime-pause style="display: none;" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto" @click.self="!isSaving && closeModal()">
       <div class="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl max-w-4xl w-full my-8 text-start shadow-2xl transition-all" x-transition.scale.origin.bottom>
 
         <div class="p-6 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 rounded-t-2xl z-10">

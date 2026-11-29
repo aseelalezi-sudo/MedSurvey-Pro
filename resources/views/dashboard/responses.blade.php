@@ -299,7 +299,7 @@
 
     <!-- AJAX Loading Spinner Overlay -->
     <div 
-      x-show="loadingResponse" 
+      x-show="loadingResponse" data-realtime-pause
       class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[110]"
       style="display: none;"
     >
@@ -311,7 +311,7 @@
 
     <!-- AJAX Glassmorphic Survey Response Details Modal Overlay -->
     <div 
-      x-show="selectedResponse !== null" 
+      x-show="selectedResponse !== null" data-realtime-pause
       class="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4 animate-fade-in"
       style="display: none;"
       @click="selectedResponse = null"
@@ -427,7 +427,7 @@
 
 
     <!-- Export Modal -->
-    <div x-show="exportModalOpen" style="display: none;" class="fixed inset-0 z-[100] flex items-center justify-center animate-fade-in p-4">
+    <div x-show="exportModalOpen" data-realtime-pause style="display: none;" class="fixed inset-0 z-[100] flex items-center justify-center animate-fade-in p-4">
       <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm" @click="exportModalOpen = false"></div>
       
       <div class="relative bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl flex flex-col mx-auto animate-scale-in border border-gray-100 dark:border-slate-800 max-h-[90vh] overflow-hidden">
