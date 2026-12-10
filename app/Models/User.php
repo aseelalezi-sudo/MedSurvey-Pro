@@ -90,6 +90,12 @@ class User extends Authenticatable
         return $this->role === 'super_admin' && $this->tenantId === null;
     }
 
+    public function restrictedDepartment(): ?string
+    {
+        return in_array($this->role, ['head_of_department', 'staff'], true) && filled($this->department)
+            ? $this->department : null;
+    }
+
     public function tenant()
     {
         return $this->belongsTo(Tenant::class, 'tenantId');

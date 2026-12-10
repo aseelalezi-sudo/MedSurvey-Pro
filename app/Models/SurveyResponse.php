@@ -63,10 +63,8 @@ class SurveyResponse extends Model
     {
         return $query
             ->when($user?->tenantId, fn ($q) => $q->where($q->qualifyColumn('tenantId'), $user->tenantId))
-            ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn ($q) => $q->where($q->qualifyColumn('department'), $user->department)
-            )
+            ->when($user?->role === 'head_of_department' && $user->restrictedDepartment() === null, fn ($q) => $q->whereRaw('1 = 0'))
+            ->when($user?->restrictedDepartment(), fn ($q, $department) => $q->where($q->qualifyColumn('department'), $department))
             ->when(
                 $user?->role === 'staff',
                 fn ($q) => $q->where($q->qualifyColumn('submittedAt'), '>=', now()->startOfDay())

@@ -18,8 +18,7 @@ class TicketService
 
         return Ticket::query()
             ->with('response')
-            ->forTenant($user?->tenantId)
-            ->when($user?->role === 'head_of_department' && $user?->department, fn ($query) => $query->where('department', $user->department))
+            ->forUserAccess($user)
             ->when($request->query('status'), fn ($query) => $query->where('status', $request->query('status')))
             ->when($request->query('department') && $user?->role !== 'head_of_department', fn ($query) => $query->where('department', $request->query('department')))
             ->orderByDesc('createdAt')
@@ -39,7 +38,7 @@ class TicketService
             throw new \RuntimeException('Forbidden');
         }
 
-        if ($user?->role === 'head_of_department' && $user?->department && $ticket->department !== $user->department) {
+        if (($user?->role === 'head_of_department' && ! $user->restrictedDepartment()) || ($user?->restrictedDepartment() && $ticket->department !== $user->restrictedDepartment())) {
             throw new \RuntimeException('Forbidden');
         }
 
@@ -65,6 +64,10 @@ class TicketService
 
         if (! $ticket || ! $this->belongsToUserTenant($ticket, $user)) {
             throw new \RuntimeException('Ticket not found');
+        }
+
+        if (($user?->role === 'head_of_department' && ! $user->restrictedDepartment()) || ($user?->restrictedDepartment() && $ticket->department !== $user->restrictedDepartment())) {
+            throw new \RuntimeException('Forbidden');
         }
 
         $ticket->delete();

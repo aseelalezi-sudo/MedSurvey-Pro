@@ -12,14 +12,15 @@
   $secondaryG = hexdec(substr($secondaryHex, 2, 2));
   $secondaryB = hexdec(substr($secondaryHex, 4, 2));
   $showLanguageToggle = ($settings['appearance']['showLanguageToggle'] ?? true) !== false;
-  $realtimeChannel = config('broadcasting.default') === 'reverb'
+  $dashboardUpdates = request()->attributes->get('dashboard_updates');
+  $realtimeChannel = !config('medsurvey.dashboard_polling.enabled') && config('broadcasting.default') === 'reverb'
     && auth()->user()
     && request()->routeIs('dashboard.index', 'dashboard.reports', 'dashboard.predictive', 'dashboard.hall-of-fame', 'dashboard.responses', 'dashboard.surveys')
       ? \App\Support\SurveyRealtime::channel(auth()->user())
       : null;
 @endphp
 <!doctype html>
-<html @if(request()->routeIs('dashboard.*')) data-dashboard-page="{{ \Illuminate\Support\Str::after(request()->route()->getName(), 'dashboard.') }}" @endif @if($realtimeChannel) data-realtime-channel="{{ $realtimeChannel }}" data-realtime-auth="/broadcasting/auth" @endif lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
+<html @if(request()->routeIs('dashboard.*')) data-dashboard-page="{{ \Illuminate\Support\Str::after(request()->route()->getName(), 'dashboard.') }}" @endif @if($dashboardUpdates) data-dashboard-version-url="{{ $dashboardUpdates['url'] }}" data-dashboard-scope="{{ $dashboardUpdates['scope'] }}" data-dashboard-etag="{{ $dashboardUpdates['etag'] }}" data-dashboard-active-seconds="{{ config('medsurvey.dashboard_polling.active_seconds') }}" data-dashboard-idle-seconds="{{ config('medsurvey.dashboard_polling.idle_seconds') }}" @elseif($realtimeChannel) data-realtime-channel="{{ $realtimeChannel }}" data-realtime-auth="/broadcasting/auth" @endif lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -34,6 +35,7 @@
 
     <!-- Dynamic Theme Colors -->
     <style>
+      html[data-dashboard-awaiting-access] body { visibility: hidden; }
       :root {
         --color-primary: {{ $primaryColor }};
         --color-primary-rgb: {{ $primaryR }}, {{ $primaryG }}, {{ $primaryB }};

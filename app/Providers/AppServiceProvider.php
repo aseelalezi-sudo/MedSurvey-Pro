@@ -2,8 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\Settings;
+use App\Models\Survey;
+use App\Models\SurveyResponse;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\SettingsService;
+use App\Support\DashboardDataObserver;
 use App\Support\PrivateReverbSubscriptions;
 use App\View\Composers\DashboardLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -26,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         require base_path('routes/channels.php');
+
+        foreach ([Settings::class, Survey::class, SurveyResponse::class, Ticket::class] as $model) {
+            $model::observe(DashboardDataObserver::class);
+        }
 
         TrustProxies::at(config('medsurvey.trusted_proxies') ?: '127.0.0.1,::1');
 

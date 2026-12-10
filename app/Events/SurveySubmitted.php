@@ -44,6 +44,10 @@ class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
 
     public function broadcastWhen(): bool
     {
+        if (config('medsurvey.dashboard_polling.enabled')) {
+            return false;
+        }
+
         $connection = config('broadcasting.default');
 
         $driver = config("broadcasting.connections.{$connection}.driver");

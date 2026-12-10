@@ -69,9 +69,7 @@ class Ticket extends Model
     {
         return $query
             ->forTenant($user?->tenantId)
-            ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn (Builder $q) => $q->where($this->qualifyColumn('department'), $user->department)
-            );
+            ->when($user?->role === 'head_of_department' && $user->restrictedDepartment() === null, fn (Builder $q) => $q->whereRaw('1 = 0'))
+            ->when($user?->restrictedDepartment(), fn (Builder $q, string $department) => $q->where($this->qualifyColumn('department'), $department));
     }
 }

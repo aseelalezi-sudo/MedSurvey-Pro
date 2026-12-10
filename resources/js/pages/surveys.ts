@@ -209,16 +209,25 @@ document.addEventListener('alpine:init', () => {
 
       try {
         const response = await fetch(window.location.href, {
+          cache: 'no-store',
           headers: {
             Accept: 'text/html',
             'X-Requested-With': 'XMLHttpRequest',
           },
         });
 
-        if (!response.ok) throw new Error('Failed to refresh surveys');
+        if (response.redirected || response.status === 401 || response.status === 403) {
+          document.dispatchEvent(new Event('medsurvey:dashboard-changed'));
+        }
+        if (!response.ok || response.redirected) throw new Error('Failed to refresh surveys');
 
         const html = await response.text();
         const doc = new DOMParser().parseFromString(html, 'text/html');
+        const currentScope = document.documentElement.dataset.dashboardScope;
+        if (currentScope && currentScope !== doc.documentElement.dataset.dashboardScope) {
+          document.dispatchEvent(new Event('medsurvey:dashboard-changed'));
+          return;
+        }
         const nextContent = doc.getElementById('surveys-content');
         const currentContent = document.getElementById('surveys-content');
         const nextJson = doc.getElementById('surveys-json');
@@ -232,6 +241,13 @@ document.addEventListener('alpine:init', () => {
 
         if (nextJson && currentJson) {
           currentJson.textContent = nextJson.textContent;
+        }
+
+        if (nextContent && currentContent && nextJson && currentJson) {
+          const { dashboardScope, dashboardEtag } = doc.documentElement.dataset;
+          document.dispatchEvent(
+            new CustomEvent('medsurvey:dashboard-rendered', { detail: { scope: dashboardScope, etag: dashboardEtag } }),
+          );
         }
 
         const self = this as unknown as SurveyComponent;

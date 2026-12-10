@@ -1,5 +1,7 @@
 # Existing Ubuntu installation
 
+For the HTTP dashboard release, keep Reverb and the queue worker disabled. Use the [HTTP polling rollout](ubuntu-dashboard-polling.md) to validate conditioned reads and prevent intermediary storage. The seven-hook contract still drains Cron, Nginx and PHP-FPM for a compatible code switch.
+
 For a PHP 8.2 host using a deployment user's cron and optional Supervisor workers, use the [Ubuntu cutover profile and read-only preflight](ubuntu-supervisor-cutover.md).
 
 ## Inventory and approvals

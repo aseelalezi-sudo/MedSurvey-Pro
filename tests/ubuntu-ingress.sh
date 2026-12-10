@@ -44,10 +44,12 @@ php_fpm=${PHP_FPM_BIN:-/usr/sbin/php-fpm8.2}
 php_cli=${PHP_CLI_BIN:-/usr/bin/php8.2}
 "$php_fpm" -y "$tmp/fpm.conf" -D
 sed -e "s@/var/www/medsurvey-releases@$tmp@g" -e "s@/run/php/php8.2-fpm.sock@$tmp/fpm.sock@g" \
-    -e 's@127.0.0.1:8080@127.0.0.1:18082@g' deploy/ubuntu/nginx-public.inc.example > "$tmp/public.inc"
+    deploy/ubuntu/nginx-public.inc.example > "$tmp/public-default.inc"
+sed '/^location \/app\/ { return 404; }$/d' "$tmp/public-default.inc" > "$tmp/public.inc"
+sed 's@127.0.0.1:8080@127.0.0.1:18082@g' deploy/ubuntu/nginx-reverb-lab.inc.example >> "$tmp/public.inc"
 sed -e "s@/var/www/medsurvey-releases@$tmp@g" -e "s@/run/php/php8.2-fpm.sock@$tmp/fpm.sock@g" \
     -e "s@/run/php/medsurvey-status.sock@$tmp/status.sock@g" deploy/ubuntu/nginx-private.conf.example > "$tmp/private.conf"
-sed -i 's@include fastcgi_params@include /etc/nginx/fastcgi_params@g' "$tmp/public.inc" "$tmp/private.conf"
+sed -i 's@include fastcgi_params@include /etc/nginx/fastcgi_params@g' "$tmp/public.inc" "$tmp/public-default.inc" "$tmp/private.conf"
 cat > "$tmp/nginx.conf" <<EOF
 pid $tmp/nginx.pid;
 error_log $tmp/error.log;
@@ -60,6 +62,7 @@ http {
   uwsgi_temp_path $tmp/uwsgi;
   scgi_temp_path $tmp/scgi;
   server { listen 127.0.0.1:18080; include $tmp/public.inc; }
+  server { listen 127.0.0.1:18084; include $tmp/public-default.inc; }
   server {
     listen 127.0.0.1:18083 ssl;
     ssl_certificate $tmp/tls.crt;
@@ -95,6 +98,8 @@ origin=http://127.0.0.1:18081/api/health
 public=http://127.0.0.1:18080
 curl -fsS "$origin" | php -r 'exit(json_decode(stream_get_contents(STDIN),true)["status"]==="ok"?0:1);'
 curl -fsS "$public/api/health" >/dev/null
+[[ $(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:18084/app/fixture') == 404 ]]
+[[ $(curl -sS -o /dev/null -w '%{http_code}' 'http://127.0.0.1:18084/apps/ci/events') == 404 ]]
 python3 tests/ws-probe.py allowed.test established
 python3 tests/ws-probe.py refused.test refused
 python3 tests/ws-probe.py allowed.test established "$tmp/tls.crt"

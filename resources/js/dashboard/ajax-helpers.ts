@@ -22,6 +22,9 @@ const MedSurveyAjax = {
         'X-Requested-With': 'XMLHttpRequest',
       },
     }).then((res) => {
+      if (res.status === 401 || res.status === 403) {
+        document.dispatchEvent(new Event('medsurvey:dashboard-changed'));
+      }
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }

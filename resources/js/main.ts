@@ -51,7 +51,9 @@ async function startPage() {
   Alpine.start();
   globalWindow.lucide.createIcons();
   const root = document.documentElement;
-  if (import.meta.env.VITE_ENABLE_BROADCASTING === 'true' && root.dataset.realtimeChannel) {
+  if (root.dataset.dashboardVersionUrl) {
+    void import('./dashboard/polling').then(({ startDashboardPolling }) => startDashboardPolling(root));
+  } else if (import.meta.env.VITE_ENABLE_BROADCASTING === 'true' && root.dataset.realtimeChannel) {
     void import('./echo').then(({ startRealtime }) => startRealtime(root)).catch(() => undefined);
   }
 }

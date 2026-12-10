@@ -111,9 +111,7 @@ class TicketController
 
     private function scopedTicketsQuery(?User $user): Builder
     {
-        return Ticket::query()
-            ->forTenant($user?->tenantId)
-            ->when($user?->role === 'head_of_department' && $user?->department, fn ($query) => $query->where('department', $user->department));
+        return Ticket::query()->forUserAccess($user);
     }
 
     private function perPage(Request $request): int

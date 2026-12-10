@@ -16,14 +16,10 @@ trait FiltersResponses
     protected function buildBaseFilteredResponsesQuery(Request $request, ?User $user): Builder
     {
         return SurveyResponse::query()
-            ->when($user?->tenantId, fn ($query) => $query->where('tenantId', $user->tenantId))
+            ->forUserAccess($user)
             ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn ($query) => $query->where('department', $user->department),
-                fn ($query) => $query->when(
-                    $request->query('department') && $request->query('department') !== 'all',
-                    fn ($responseQuery) => $responseQuery->where('department', $request->query('department'))
-                )
+                ! $user?->restrictedDepartment() && $request->query('department') && $request->query('department') !== 'all',
+                fn ($query) => $query->where('department', $request->query('department'))
             )
             ->when($request->query('dateFilter') && $request->query('dateFilter') !== 'all', function ($query) use ($request): void {
                 if ($request->query('dateFilter') === 'today') {

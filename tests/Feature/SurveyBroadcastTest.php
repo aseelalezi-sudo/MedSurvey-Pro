@@ -17,6 +17,13 @@ class SurveyBroadcastTest extends TestCase
 {
     use CreatesTestData;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['medsurvey.dashboard_polling.enabled' => false]);
+    }
+
     public function test_logout_and_account_switch_reject_the_previous_private_channel(): void
     {
         config([

@@ -11,7 +11,7 @@ class SurveyRealtimeAuthController
 {
     public function __invoke(Request $request): JsonResponse
     {
-        abort_unless($request->user() && config('broadcasting.default') === 'reverb', 403);
+        abort_unless($request->user() && config('broadcasting.default') === 'reverb' && ! config('medsurvey.dashboard_polling.enabled'), 403);
 
         $input = $request->validate([
             'channel_name' => ['required', 'string', 'max:164'],

@@ -267,7 +267,8 @@ jobs:
       - name: Run Playwright E2E
         run: |
           mysql -h "$DB_HOST" -u "$DB_USERNAME" -e 'CREATE DATABASE medsurvey_pro_e2e'
-          npm run test:e2e
+          DASHBOARD_POLLING_ENABLED=false npm run test:e2e -- realtime.spec.ts
+          BROADCAST_CONNECTION=null DASHBOARD_POLLING_ENABLED=true npm run test:e2e -- --grep-invert 'private live survey delivery'
 
   mobile:
     runs-on: ubuntu-latest

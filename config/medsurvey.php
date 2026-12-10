@@ -9,6 +9,12 @@ return [
     // Cloudflare (or another edge) already sets it, to avoid duplicate headers.
     'hsts' => (bool) env('SECURITY_HSTS', false),
 
+    'dashboard_polling' => [
+        'enabled' => (bool) env('DASHBOARD_POLLING_ENABLED', true),
+        'active_seconds' => max(5, (int) env('DASHBOARD_POLL_ACTIVE_SECONDS', 15)),
+        'idle_seconds' => max(15, (int) env('DASHBOARD_POLL_IDLE_SECONDS', 60)),
+    ],
+
     'backup' => [
         'restore_enabled' => (bool) env('DB_BACKUP_RESTORE_ENABLED', false),
         'retention_days' => (int) env('DB_BACKUP_RETENTION_DAYS', 30),

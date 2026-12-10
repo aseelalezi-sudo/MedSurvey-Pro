@@ -107,7 +107,7 @@ class ResponseController
 
         $averageScore = (clone $query)->avg('overallScore') ?? 0;
         $departments = SurveyResponse::query()
-            ->when($user?->tenantId, fn ($query) => $query->where('tenantId', $user->tenantId))
+            ->forUserAccess($user)
             ->select('department')
             ->whereNotNull('department')
             ->distinct()
@@ -226,15 +226,7 @@ class ResponseController
         $user = $request->user();
 
         return SurveyResponse::query()
-            ->when($user?->tenantId, fn ($query) => $query->where('tenantId', $user->tenantId))
-            ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn ($query) => $query->where('department', $user->department)
-            )
-            ->when(
-                $user?->role === 'staff',
-                fn ($query) => $query->where('submittedAt', '>=', now()->startOfDay())
-            )
+            ->forUserAccess($user)
             ->when($request->query('department'), fn ($query) => $query->where('department', $request->query('department')))
             ->when($request->query('score'), function ($query, $score): void {
                 if ($score === 'excellent') {
