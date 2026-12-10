@@ -12,9 +12,12 @@ class PrivateReverbSubscriptions extends EventHandler
     {
         // Reverb terminates sockets by signed channel data. All subscriptions on
         // this application must carry that identifier, including during logout.
-        $session = json_decode($data ?? '', true)['user_id'] ?? null;
+        $grant = json_decode($data ?? '', true);
+        $session = $grant['user_id'] ?? null;
+        $expiresAt = $grant['expires_at'] ?? null;
         if (! str_starts_with($channel, 'private-') || ! $auth
-            || ! is_string($session) || ! preg_match('/\A[a-f0-9]{64}\z/', $session)) {
+            || ! is_string($session) || ! preg_match('/\A[a-f0-9]{64}\z/', $session)
+            || ! is_int($expiresAt) || ! SurveyRealtime::maySubscribe($session, $expiresAt)) {
             throw new ConnectionUnauthorized;
         }
 

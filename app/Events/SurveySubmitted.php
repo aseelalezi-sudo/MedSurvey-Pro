@@ -7,6 +7,7 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
@@ -15,9 +16,15 @@ class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
 
     public const QUEUE = 'medsurvey-live';
 
+    private const BACKLOG_LIMIT = 300;
+
+    private const MAX_AGE_SECONDS = 120;
+
     public string $connection = 'database';
 
     private readonly string $notification;
+
+    private readonly int $expiresAt;
 
     /** @var list<string> */
     private readonly array $channels;
@@ -25,6 +32,7 @@ class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
     public function __construct(SurveyResponse $response)
     {
         $this->notification = (string) Str::uuid();
+        $this->expiresAt = now()->getTimestamp() + self::MAX_AGE_SECONDS;
         $channels = ['surveys.system'];
         if ($response->tenantId !== null) {
             $tenant = 'surveys.tenant.'.$response->tenantId;
@@ -38,7 +46,16 @@ class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
     {
         $connection = config('broadcasting.default');
 
-        return in_array(config("broadcasting.connections.{$connection}.driver"), ['reverb', 'log'], true);
+        $driver = config("broadcasting.connections.{$connection}.driver");
+        if ($driver !== 'reverb') {
+            return $driver === 'log';
+        }
+
+        $queue = config('queue.connections.database');
+
+        return DB::connection($queue['connection'])->table($queue['table'])->useWritePdo()
+            ->where('queue', self::QUEUE)->orderBy('id')->offset(self::BACKLOG_LIMIT - 1)
+            ->first(['id']) === null;
     }
 
     public function broadcastQueue(): string
@@ -49,6 +66,10 @@ class SurveySubmitted implements ShouldBroadcast, ShouldDispatchAfterCommit
     /** @return list<PrivateChannel> */
     public function broadcastOn(): array
     {
+        if (now()->getTimestamp() >= ($this->expiresAt ?? 0)) {
+            return [];
+        }
+
         return array_map(fn (string $channel) => new PrivateChannel($channel), $this->channels);
     }
 

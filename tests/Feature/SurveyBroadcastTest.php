@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Events\SurveySubmitted;
 use App\Models\SurveyResponse;
 use App\Models\Tenant;
+use App\Support\SurveyRealtime;
 use Illuminate\Broadcasting\BroadcastEvent;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
@@ -37,13 +38,36 @@ class SurveyBroadcastTest extends TestCase
         ]);
 
         $this->actingAs($a);
-        $signed = $subscribe($first)->assertOk()->assertJsonStructure(['auth', 'channel_data'])->json();
-        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', json_decode($signed['channel_data'], true)['user_id']);
-        $this->post('/logout')->assertRedirect(route('login'));
+        $authorization = $subscribe($first)->assertOk()->assertJsonStructure(['auth', 'channel_data']);
+        $signed = $authorization->json();
+        $grant = json_decode($signed['channel_data'], true);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $grant['user_id']);
+        $this->assertTrue(SurveyRealtime::maySubscribe($grant['user_id'], $grant['expires_at']));
+        $cookie = $authorization->getCookie(config('session.cookie'), false);
+        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+        $logout = $this->post('/logout')->assertRedirect(route('login'));
+        $this->assertFalse(SurveyRealtime::maySubscribe($grant['user_id'], $grant['expires_at']));
+        $cookie = $logout->getCookie(config('session.cookie'), false);
+        $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
         $subscribe($first)->assertForbidden();
         $this->actingAs($b);
         $subscribe($first)->assertForbidden();
         $subscribe($second)->assertOk()->assertJsonStructure(['auth']);
+    }
+
+    public function test_overloaded_live_queue_skips_new_notifications_and_old_items_have_no_delivery_channels(): void
+    {
+        config(['broadcasting.default' => 'reverb']);
+        $event = new SurveySubmitted(new SurveyResponse(['tenantId' => 'fixture', 'department' => 'A']));
+        $pending = ['payload' => '{}', 'attempts' => 0, 'available_at' => time(), 'created_at' => time()];
+        DB::table('jobs')->insert(array_fill(0, 300, $pending + ['queue' => 'default']));
+        $this->assertTrue($event->broadcastWhen());
+        DB::table('jobs')->insert(array_fill(0, 300, $pending + ['queue' => SurveySubmitted::QUEUE]));
+        $this->assertFalse($event->broadcastWhen());
+        $this->assertNotEmpty($event->broadcastOn());
+        $this->travel(120)->seconds();
+        $this->assertSame([], $event->broadcastOn());
+        $this->travelBack();
     }
 
     public function test_only_the_selected_database_queue_drains_and_disabled_broadcasts_do_not_accumulate(): void

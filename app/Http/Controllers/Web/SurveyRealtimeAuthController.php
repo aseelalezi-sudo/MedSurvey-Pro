@@ -25,7 +25,7 @@ class SurveyRealtimeAuthController
         $signed = Broadcast::connection('reverb')->getPusher()->authorizeChannel(
             $input['channel_name'],
             $input['socket_id'],
-            json_encode(['user_id' => SurveyRealtime::sessionIdentifier($request)], JSON_THROW_ON_ERROR),
+            json_encode(SurveyRealtime::grant($request), JSON_THROW_ON_ERROR),
         );
 
         return JsonResponse::fromJsonString($signed, headers: ['Cache-Control' => 'no-store']);

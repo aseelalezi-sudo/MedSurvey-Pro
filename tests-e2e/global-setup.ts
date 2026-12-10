@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-const serverHost = '127.0.0.1:9100';
+const serverHost = `127.0.0.1:${process.env.E2E_PORT ?? '9100'}`;
 const serverUrl = `http://${serverHost}`;
 const pidFile = resolve('.e2e-server.pid');
 const serverLogFile = resolve('storage/logs/e2e-server.log');

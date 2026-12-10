@@ -29,7 +29,7 @@ export function startRealtime(root: HTMLElement): void {
       wsPort: Number(import.meta.env.VITE_REVERB_PORT || window.location.port || 80),
       wssPort: Number(import.meta.env.VITE_REVERB_PORT || window.location.port || 443),
       forceTLS: https,
-      enabledTransports: https ? ['wss'] : ['ws'],
+      enabledTransports: ['ws'],
       disableStats: true,
       channelAuthorization: {
         endpoint: authEndpoint,
