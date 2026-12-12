@@ -44,7 +44,7 @@ esac
 SH
 printf '#!/bin/bash\n[[ -e "$ROOT/closed" && ! -e "$ROOT/current/storage/framework/down" && $FAIL != readiness ]] || exit 22\necho probe >> "$ROOT/events"\necho '\''{"status":"ok"}'\''\n' > "$tmp/bin/curl"
 chmod +x "$tmp/bin/"*
-for FAIL in build backup migration reload readiness lock maintenance lost_maintenance close down_partial up_partial pause resume open unsafe_backup recovery_mode env_mode unsafe_hook public_link success; do
+for FAIL in build backup migration reload readiness lock maintenance lost_maintenance close down_partial up_partial pause drain resume open unsafe_backup recovery_mode env_mode unsafe_hook public_link success; do
   export FAIL ROOT="$tmp/$FAIL"
   mkdir -p "$ROOT"/{hooks,recovery,releases/old/public/build/assets,shared/storage/framework,shared/storage/app/{public,private}}
   ln -s "$tmp/repo" "$ROOT/repo"
@@ -55,7 +55,7 @@ for FAIL in build backup migration reload readiness lock maintenance lost_mainte
   chmod 700 "$ROOT/recovery"
   echo patient-fixture > "$ROOT/shared/storage/app/private/document"
   ln -s "$ROOT/releases/old" "$ROOT/current"
-  for hook in check close pause reload resume open; do
+  for hook in check close pause drain reload resume open; do
     cat > "$ROOT/hooks/$hook" <<'HOOK'
 #!/usr/bin/env bash
 set -eu
@@ -64,6 +64,7 @@ echo "$name" >> "$ROOT/events"
 case "$name" in
  close) touch "$ROOT/closed";;
  pause) touch "$ROOT/paused";;
+ drain) test -e "$ROOT/closed" && test -e "$ROOT/paused";;
  resume) rm -f "$ROOT/paused";;
  open) [[ $(tail -n 3 "$ROOT/events") == *probe* && ! -e "$ROOT/paused" ]]; rm -f "$ROOT/closed";;
 esac
@@ -93,7 +94,7 @@ HOOK
       *) test ! -f "$ROOT/shared/storage/framework/down";;
     esac
     case "$FAIL" in build|backup|migration|lock|maintenance) test "$(realpath "$ROOT/current")" = "$ROOT/releases/old";; esac
-    case "$FAIL" in migration|lost_maintenance|reload|readiness|resume|open) test -e "$ROOT/closed";; down_partial|pause|backup) test ! -e "$ROOT/closed"; test ! -e "$ROOT/paused";; esac
+    case "$FAIL" in migration|lost_maintenance|reload|readiness|resume|open) test -e "$ROOT/closed";; down_partial|pause|drain|backup) test ! -e "$ROOT/closed"; test ! -e "$ROOT/paused";; esac
   fi
   echo "PASS: $FAIL"
 done

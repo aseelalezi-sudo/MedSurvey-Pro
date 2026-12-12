@@ -2,8 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Settings;
+use App\Models\Survey;
+use App\Models\SurveyResponse;
+use App\Models\Ticket;
 use App\Models\User;
 use App\Services\SettingsService;
+use App\Support\DashboardDataObserver;
+use App\Support\PrivateReverbSubscriptions;
 use App\View\Composers\DashboardLayoutComposer;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -13,16 +19,23 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Reverb\Protocols\Pusher\EventHandler;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->bind(EventHandler::class, PrivateReverbSubscriptions::class);
     }
 
     public function boot(): void
     {
+        require base_path('routes/channels.php');
+
+        foreach ([Settings::class, Survey::class, SurveyResponse::class, Ticket::class] as $model) {
+            $model::observe(DashboardDataObserver::class);
+        }
+
         TrustProxies::at(config('medsurvey.trusted_proxies') ?: '127.0.0.1,::1');
 
         Vite::createAssetPathsUsing(fn (string $path): string => '/'.$path);

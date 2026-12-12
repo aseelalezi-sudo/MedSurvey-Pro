@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Web;
 
-use App\Events\SurveySubmitted;
 use App\Http\Requests\SubmitSurveyResponseRequest;
 use App\Services\ResponseService;
 use App\Services\SettingsService;
@@ -12,7 +11,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class PublicSurveyController
@@ -154,12 +152,6 @@ class PublicSurveyController
                 'thankYouMessage' => $surveySettings['thankYouMessage'] ?? null,
                 'overallScore' => $response->overallScore,
             ]);
-        }
-
-        try {
-            event(new SurveySubmitted($response));
-        } catch (\Throwable $e) {
-            Log::warning('Broadcasting SurveySubmitted event failed: '.$e->getMessage());
         }
 
         return response()->json([

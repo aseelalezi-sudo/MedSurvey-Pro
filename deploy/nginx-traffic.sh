@@ -14,7 +14,9 @@ case ${1:?} in
     for url in "${urls[@]}"; do
       result=$(curl -sS --max-time 10 -w ' %{http_code}' "$url")
       [[ $result == 'medsurvey-maintenance 503' ]]
-    done
+    done;;
+  drain)
+    test -f "$GATE_FILE"
     "$DRAIN_CHECK" "${2:?release}";;
   open)
     rm -f -- "$GATE_FILE"

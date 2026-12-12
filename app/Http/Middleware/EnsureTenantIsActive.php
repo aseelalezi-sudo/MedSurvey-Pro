@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\SurveyRealtime;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,8 +23,10 @@ class EnsureTenantIsActive
             $message = $user->isActive ? 'تم إيقاف حساب هذه المنشأة. تواصل مع مدير النظام.' : 'تم تعطيل الحساب. تواصل مع مدير النظام.';
 
             if ($request->hasSession()) {
+                $realtimeSession = SurveyRealtime::sessionIdentifier($request);
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
+                SurveyRealtime::disconnect($realtimeSession);
             }
 
             if ($request->expectsJson()) {

@@ -289,9 +289,10 @@ class AnalyticsController
             ->join('survey_questions', 'survey_answers.questionId', '=', 'survey_questions.id')
             ->where('survey_questions.type', 'nps')
             ->when($user?->tenantId, fn ($q) => $q->where('survey_responses.tenantId', $user->tenantId))
+            ->when($user?->role === 'staff', fn ($q) => $q->where('survey_responses.submittedAt', '>=', now()->startOfDay()))
             ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn ($q) => $q->where('survey_responses.department', $user->department),
+                $user?->restrictedDepartment(),
+                fn ($q, $department) => $q->where('survey_responses.department', $department),
                 fn ($q) => $q->when(
                     $request->query('department') && $request->query('department') !== 'all',
                     fn ($respQ) => $respQ->where('survey_responses.department', $request->query('department'))
@@ -441,12 +442,7 @@ class AnalyticsController
     public function predictive(Request $request): View
     {
         $user = $request->user();
-        $query = SurveyResponse::query()
-            ->when($user?->tenantId, fn ($query) => $query->where('tenantId', $user->tenantId))
-            ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn ($query) => $query->where('department', $user->department)
-            );
+        $query = SurveyResponse::query()->forUserAccess($user);
 
         $alertsData = Cache::remember(
             DashboardAnalyticsCache::key($user, 'predictive_page_alerts'),
@@ -517,12 +513,8 @@ class AnalyticsController
     {
         return $this->scopedTicketsQuery($user)
             ->when(
-                $user?->role === 'head_of_department' && $user?->department,
-                fn ($query) => $query->where('department', $user->department),
-                fn ($query) => $query->when(
-                    $request->query('department') && $request->query('department') !== 'all',
-                    fn ($ticketQuery) => $ticketQuery->where('department', $request->query('department'))
-                )
+                ! $user?->restrictedDepartment() && $request->query('department') && $request->query('department') !== 'all',
+                fn ($query) => $query->where('department', $request->query('department'))
             );
     }
 
@@ -556,9 +548,7 @@ class AnalyticsController
 
     private function scopedTicketsQuery(?User $user): Builder
     {
-        return Ticket::query()
-            ->forTenant($user?->tenantId)
-            ->when($user?->role === 'head_of_department' && $user?->department, fn ($query) => $query->where('department', $user->department));
+        return Ticket::query()->forUserAccess($user);
     }
 
     private function cacheFilters(Request $request, array $keys): array

@@ -13,13 +13,15 @@ try {
     $app->make(Kernel::class)->bootstrap();
 
     if ($argv[2] === 'medsurvey-queue') {
-        exit(extension_loaded('pcntl') && config('queue.default') === 'database'
-            && config('queue.connections.database.queue') === 'medsurvey-live'
-            && (int) config('queue.connections.database.retry_after') > 85 ? 0 : 1);
+        exit(extension_loaded('pcntl') && config('queue.connections.database.driver') === 'database'
+            && (int) config('queue.connections.database.retry_after') === 90 ? 0 : 1);
     }
 
     if ($argv[2] !== 'medsurvey-reverb' || config('broadcasting.default') !== 'reverb'
-        || config('broadcasting.connections.reverb.options.host') !== '127.0.0.1') {
+        || config('broadcasting.connections.reverb.options.host') !== '127.0.0.1'
+        || config('broadcasting.connections.reverb.options.scheme') !== 'http'
+        || ! config('broadcasting.connections.reverb.key') || ! config('broadcasting.connections.reverb.secret')
+        || ! config('broadcasting.connections.reverb.app_id')) {
         exit(1);
     }
     $origins = config('reverb.apps.apps.0.allowed_origins', []);

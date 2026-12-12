@@ -15,7 +15,8 @@ final class DashboardAnalyticsCache
         $tenant = $user?->tenantId ?: 'global';
         $role = $user?->role ?: 'guest';
         $department = $user?->department ?: 'all';
-        $version = Cache::get(self::VERSION_KEY, '0').'.'.Cache::get(self::scopeKey($user?->tenantId), '0');
+        $version = request()->attributes->get('dashboard_data_revision')
+            ?? Cache::get(self::VERSION_KEY, '0').'.'.Cache::get(self::scopeKey($user?->tenantId), '0');
         $fingerprint = self::fingerprint($parts);
 
         return "dashboard_analytics:v{$version}:{$name}:tenant:{$tenant}:role:{$role}:department:{$department}{$fingerprint}";

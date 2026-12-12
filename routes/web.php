@@ -5,18 +5,27 @@ use App\Http\Controllers\Web\AnalyticsController;
 use App\Http\Controllers\Web\AuthSessionController;
 use App\Http\Controllers\Web\BackupController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DashboardVersionController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\OperationsController;
 use App\Http\Controllers\Web\PublicSurveyController;
 use App\Http\Controllers\Web\ResponseController;
 use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SurveyController;
+use App\Http\Controllers\Web\SurveyRealtimeAuthController;
 use App\Http\Controllers\Web\TenantController;
 use App\Http\Controllers\Web\TicketController;
 use App\Http\Controllers\Web\UserManagementController;
+use App\Http\Middleware\EnsureTenantIsActive;
+use App\Http\Middleware\PrepareDashboardUpdates;
 use App\Http\Middleware\RequireSystemAdmin;
+use App\Http\Middleware\SetLocale;
+use App\Support\DashboardUpdates;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', HomeController::class)->name('home');
 
@@ -58,7 +67,12 @@ Route::middleware('guest')->group(function (): void {
 
 Route::post('/logout', [AuthSessionController::class, 'destroy'])
     ->middleware('auth')
+    ->block(10, 5)
     ->name('logout');
+
+Route::post('/broadcasting/auth', SurveyRealtimeAuthController::class)
+    ->middleware('throttle:60,1')
+    ->block(10, 5);
 
 Route::get('/survey-selection', [PublicSurveyController::class, 'selection'])->name('survey.selection');
 Route::get('/survey/info', [PublicSurveyController::class, 'info'])->name('survey.info');
@@ -66,10 +80,15 @@ Route::get('/survey/take', [PublicSurveyController::class, 'take'])->name('surve
 Route::get('/survey/thanks', [PublicSurveyController::class, 'thanks'])->name('survey.thanks');
 Route::post('/survey/responses', [PublicSurveyController::class, 'store'])->middleware('throttle:10,1')->name('survey.responses');
 
-Route::middleware(['auth', 'audit.mutations'])->prefix('dashboard')->name('dashboard.')->group(function (): void {
-    Route::get('/', [DashboardController::class, 'index'])->name('index')->middleware('can:dashboard.view');
+Route::get('/dashboard/_version/{page}', DashboardVersionController::class)
+    ->whereIn('page', array_keys(DashboardUpdates::ABILITIES))
+    ->withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, SetLocale::class, EnsureTenantIsActive::class, ValidateCsrfToken::class])
+    ->name('dashboard.version');
+
+Route::middleware(['auth', 'audit.mutations', PrepareDashboardUpdates::class])->prefix('dashboard')->name('dashboard.')->group(function (): void {
+    Route::get('/', [DashboardController::class, 'index'])->name('index')->middleware('can:'.DashboardUpdates::ABILITIES['index']);
     Route::post('/change-password', [AccountController::class, 'changePassword'])->name('change-password');
-    Route::get('/responses', [ResponseController::class, 'responses'])->name('responses')->middleware('can:responses.view');
+    Route::get('/responses', [ResponseController::class, 'responses'])->name('responses')->middleware('can:'.DashboardUpdates::ABILITIES['responses']);
     Route::get('/responses/filter', [ResponseController::class, 'filterResponses'])->name('responses.filter')->middleware('can:responses.view');
     Route::get('/responses/{id}/json', [ResponseController::class, 'showResponseJson'])->name('responses.json')->middleware('can:responses.view');
 
@@ -77,19 +96,19 @@ Route::middleware(['auth', 'audit.mutations'])->prefix('dashboard')->name('dashb
     Route::get('/kiosk/exit', [DashboardController::class, 'exitKioskMode'])->name('kiosk.exit');
 
     Route::group([], function (): void {
-        Route::get('/reports', [AnalyticsController::class, 'reports'])->name('reports')->middleware('can:reports.view');
-        Route::get('/predictive', [AnalyticsController::class, 'predictive'])->name('predictive')->middleware('can:predictive.view');
+        Route::get('/reports', [AnalyticsController::class, 'reports'])->name('reports')->middleware('can:'.DashboardUpdates::ABILITIES['reports']);
+        Route::get('/predictive', [AnalyticsController::class, 'predictive'])->name('predictive')->middleware('can:'.DashboardUpdates::ABILITIES['predictive']);
         Route::post('/predictive/toggle', [AnalyticsController::class, 'togglePredictivePlan'])->name('predictive.toggle')->middleware('can:predictive.manage');
         Route::post('/audit/events', [OperationsController::class, 'recordEvent'])->name('audit.events')->middleware('can:operations.audit-logs.view');
-        Route::get('/tickets', [TicketController::class, 'tickets'])->name('tickets')->middleware('can:tickets.view');
+        Route::get('/tickets', [TicketController::class, 'tickets'])->name('tickets')->middleware('can:'.DashboardUpdates::ABILITIES['tickets']);
         Route::get('/tickets/filter', [TicketController::class, 'filterTickets'])->name('tickets.filter')->middleware('can:tickets.view');
         Route::patch('/tickets/{id}', [TicketController::class, 'updateTicket'])->name('tickets.update')->middleware('can:tickets.update');
         Route::delete('/tickets/{id}', [TicketController::class, 'destroyTicket'])->name('tickets.destroy')->middleware('can:tickets.delete');
-        Route::get('/hall-of-fame', [AnalyticsController::class, 'hallOfFame'])->name('hall-of-fame')->middleware('can:hall-of-fame.view');
+        Route::get('/hall-of-fame', [AnalyticsController::class, 'hallOfFame'])->name('hall-of-fame')->middleware('can:'.DashboardUpdates::ABILITIES['hall-of-fame']);
     });
 
     Route::group([], function (): void {
-        Route::get('/surveys', [SurveyController::class, 'surveys'])->name('surveys')->middleware('can:surveys.view');
+        Route::get('/surveys', [SurveyController::class, 'surveys'])->name('surveys')->middleware('can:'.DashboardUpdates::ABILITIES['surveys']);
         Route::post('/surveys', [SurveyController::class, 'storeSurvey'])->name('surveys.store')->middleware('can:surveys.create');
         Route::post('/surveys/{id}/duplicate', [SurveyController::class, 'duplicateSurvey'])->name('surveys.duplicate')->middleware('can:surveys.duplicate');
         Route::put('/surveys/{id}', [SurveyController::class, 'updateSurvey'])->name('surveys.update')->middleware('can:surveys.update');

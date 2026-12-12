@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\SurveySubmitted;
 use App\Models\Survey;
 use App\Models\SurveyAnswer;
 use App\Models\SurveyResponse;
@@ -13,7 +14,9 @@ use App\Traits\FiltersResponses;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ResponseService
 {
@@ -109,7 +112,15 @@ class ResponseService
             return $response;
         });
 
-        DB::afterCommit(fn () => DashboardAnalyticsCache::responseChanged($response->tenantId));
+        DB::afterCommit(function () use ($response): void {
+            DashboardAnalyticsCache::responseChanged($response->tenantId);
+
+            try {
+                event(new SurveySubmitted($response));
+            } catch (Throwable $e) {
+                Log::warning('Survey broadcast could not be queued', ['exception_type' => $e::class]);
+            }
+        });
 
         return $response;
     }

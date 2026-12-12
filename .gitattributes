@@ -15,6 +15,7 @@
 Dockerfile text eol=lf
 *.sh text eol=lf
 /deploy/deploy-medsurvey text eol=lf
+/deploy/ubuntu/nginx-*.inc.example text eol=lf
 
 *.png binary
 *.jpg binary

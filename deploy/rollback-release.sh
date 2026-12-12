@@ -27,7 +27,7 @@ for dir in "$previous" "$failed"; do
   [[ $(dirname "$dir") == "$root/releases" && $(realpath -e "$dir") == "$dir" && -f $dir/artisan ]]
   [[ $dir/.env -ef $root/shared/.env && $dir/storage -ef $root/shared/storage ]]
 done
-for name in close pause reload resume open; do
+for name in close pause drain reload resume open; do
   path=$root/hooks/$name
   [[ -f $path && -x $path && ! -L $path && -z $(find "$path" -perm /022 -print) ]]
 done
@@ -51,6 +51,7 @@ hook close "$failed"
 app "$failed" down
 test -f "$root/shared/storage/framework/down"
 hook pause "$failed"
+hook drain "$failed"
 change=$(mktemp -d "$record/rollback.XXXXXXXX")
 ln -s "$previous" "$change/current"
 mv -Tf "$change/current" "$root/current"

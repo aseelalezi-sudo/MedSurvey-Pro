@@ -28,7 +28,7 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? 'html' : 'list',
   use: {
-    baseURL: 'http://127.0.0.1:9100',
+    baseURL: `http://127.0.0.1:${process.env.E2E_PORT ?? '9100'}`,
     trace: 'on-first-retry',
   },
   projects: [

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install as ROOT/hooks/{check,close,pause,reload,resume,open} (copied files).
+# Install as ROOT/hooks/{check,close,pause,drain,reload,resume,open} (copied files).
 set -Eeuo pipefail
 hookdir=$(dirname "$(realpath -s "$0")")
 site="$hookdir/site.conf"
@@ -15,8 +15,9 @@ case $(basename "$0") in
     systemctl is-active --quiet "$WEB_UNIT"; systemctl is-active --quiet "$FPM_UNIT"
     "$TRAFFIC_ADAPTER" check "$release"
     "$CONSUMER_ADAPTER" check "$release";;
-  close) "$TRAFFIC_ADAPTER" close "$release";; # success requires closed public ingress AND drained requests
+  close) "$TRAFFIC_ADAPTER" close "$release";;
   pause) "$CONSUMER_ADAPTER" pause "$release";;
+  drain) "$TRAFFIC_ADAPTER" drain "$release";;
   reload) unit "$FPM_UNIT"; sudo -n systemctl reload "$FPM_UNIT"; systemctl is-active --quiet "$FPM_UNIT";;
   resume) "$CONSUMER_ADAPTER" resume "$release";;
   open) "$TRAFFIC_ADAPTER" open "$release";;

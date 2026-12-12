@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\AuditRequestContext;
+use App\Support\SurveyRealtime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -109,10 +110,12 @@ class AuthSessionController
             ]);
         }
 
+        $realtimeSession = SurveyRealtime::sessionIdentifier($request);
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        SurveyRealtime::disconnect($realtimeSession);
 
         return redirect()->route('login');
     }

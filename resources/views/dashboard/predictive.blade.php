@@ -307,7 +307,7 @@
     @endif
 
     <!-- AI Action Plan Modal -->
-    <div id="predictive-action-modal"
+    <div id="predictive-action-modal" data-realtime-pause
          x-show="activeActionPlan"
          class="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center z-[100] p-4 animate-fade-in"
          aria-hidden="true"

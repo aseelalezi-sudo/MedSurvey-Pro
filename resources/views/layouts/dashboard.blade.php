@@ -344,7 +344,7 @@
                     <span>{{ __('user_action_change_password') }}</span>
                   </button>
 
-                  <form method="POST" action="{{ route('logout') }}">
+                  <form method="POST" action="{{ route('logout') }}" data-realtime-logout>
                     @csrf
                     <button type="submit" class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-xs font-black text-red-500 transition-colors hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer">
                       <i data-lucide="log-out" class="h-3.5 w-3.5"></i>
@@ -367,7 +367,7 @@
 
     <!-- Change Password Modal -->
     <div
-      x-show="changePasswordOpen"
+      x-show="changePasswordOpen" data-realtime-pause
       x-cloak
       class="fixed inset-0 bg-black/65 backdrop-blur-sm flex items-center justify-center z-[100] p-4 animate-fade-in text-start"
       @keydown.escape.window="changePasswordOpen = false"

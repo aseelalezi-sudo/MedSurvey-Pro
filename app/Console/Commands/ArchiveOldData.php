@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\AuditLog;
 use App\Models\SurveyResponse;
 use App\Models\Ticket;
+use App\Support\DashboardUpdates;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -83,6 +84,13 @@ class ArchiveOldData extends Command
 
                     DB::table('archived_survey_responses')->insertOrIgnore($rows);
                     SurveyResponse::query()->whereIn('id', $responseIds)->delete();
+                    $scopes = $responses->concat($tickets)
+                        ->map(fn ($row) => [$row->tenantId, $row->department])->unique()->all();
+                    DB::afterCommit(function () use ($scopes): void {
+                        foreach ($scopes as [$tenant, $department]) {
+                            DashboardUpdates::changed($tenant, $department);
+                        }
+                    });
                     $archivedResponses += count($rows);
                 });
             }, 'id');
