@@ -10,7 +10,7 @@ on:
     branches: [ "main", "fix/production-hardening-and-deployment-reliability" ]
 
 jobs:
-  backend:
+  backend_matrix:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -106,16 +106,30 @@ jobs:
           fi
           bash tests/ubuntu-ingress.sh
 
-      - name: Run Pint
-        run: composer run pint:test
-
       - name: Run Laravel tests
         run: php artisan test
 
       - name: Verify native backup and isolated restore
         run: python3 tests/mysql-native-roundtrip.py "${{ matrix.mysql.image }}"
 
-  frontend:
+      - name: Set up PHP 8.3 for Pint
+        if: matrix.php == '8.2'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml
+          coverage: none
+
+      - name: Install and audit locked Pint dependencies
+        run: |
+          composer --working-dir=tools/pint validate --strict
+          composer --working-dir=tools/pint audit --locked
+          composer --working-dir=tools/pint install --no-ansi --no-interaction --no-progress --prefer-dist
+
+      - name: Run Pint
+        run: composer run pint:test
+
+  frontend_matrix:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -159,6 +173,26 @@ jobs:
 
       - name: Run Prettier Check
         run: npm run format:check
+
+  backend:
+    runs-on: ubuntu-24.04
+    needs: backend_matrix
+    if: ${{ always() }}
+    steps:
+      - name: Require the entire PHP and MySQL matrix to pass
+        env:
+          MATRIX_RESULT: ${{ needs.backend_matrix.result }}
+        run: test "$MATRIX_RESULT" = success
+
+  frontend:
+    runs-on: ubuntu-24.04
+    needs: frontend_matrix
+    if: ${{ always() }}
+    steps:
+      - name: Require both Node versions to pass
+        env:
+          MATRIX_RESULT: ${{ needs.frontend_matrix.result }}
+        run: test "$MATRIX_RESULT" = success
 
   e2e:
     # Playwright 1.60 does not support Ubuntu 26.04 used by ubuntu-latest.

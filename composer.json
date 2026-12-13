@@ -12,7 +12,6 @@
   },
   "require-dev": {
     "fakerphp/faker": "^1.23",
-    "laravel/pint": "^1.18",
     "laravel/tinker": "^3.0",
     "mockery/mockery": "^1.6",
     "nunomaduro/collision": "^8.5",
@@ -49,8 +48,8 @@
     "test": [
       "@php artisan test"
     ],
-    "pint:test": "php ./vendor/bin/pint --test",
-    "pint:fix": "php ./vendor/bin/pint"
+    "pint:test": "@php tools/pint/vendor/bin/pint --test",
+    "pint:fix": "@php tools/pint/vendor/bin/pint"
   },
   "extra": {
     "laravel": {

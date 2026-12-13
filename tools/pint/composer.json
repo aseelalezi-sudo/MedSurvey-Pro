@@ -1,0 +1,10 @@
+{
+  "name": "medsurvey-pro/pint",
+  "description": "Isolated Laravel Pint development tool for MedSurvey Pro.",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.3",
+    "laravel/pint": "^1.32.2"
+  }
+}
