@@ -106,14 +106,28 @@ jobs:
           fi
           bash tests/ubuntu-ingress.sh
 
-      - name: Run Pint
-        run: composer run pint:test
-
       - name: Run Laravel tests
         run: php artisan test
 
       - name: Verify native backup and isolated restore
         run: python3 tests/mysql-native-roundtrip.py "${{ matrix.mysql.image }}"
+
+      - name: Set up PHP 8.3 for Pint
+        if: matrix.php == '8.2'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml
+          coverage: none
+
+      - name: Install and audit locked Pint dependencies
+        run: |
+          composer --working-dir=tools/pint validate --strict
+          composer --working-dir=tools/pint audit --locked
+          composer --working-dir=tools/pint install --no-ansi --no-interaction --no-progress --prefer-dist
+
+      - name: Run Pint
+        run: composer run pint:test
 
   frontend:
     runs-on: ubuntu-latest
