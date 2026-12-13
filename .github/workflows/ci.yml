@@ -10,7 +10,7 @@ on:
     branches: [ "main", "fix/production-hardening-and-deployment-reliability" ]
 
 jobs:
-  backend:
+  backend_matrix:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -129,7 +129,7 @@ jobs:
       - name: Run Pint
         run: composer run pint:test
 
-  frontend:
+  frontend_matrix:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -173,6 +173,26 @@ jobs:
 
       - name: Run Prettier Check
         run: npm run format:check
+
+  backend:
+    runs-on: ubuntu-24.04
+    needs: backend_matrix
+    if: ${{ always() }}
+    steps:
+      - name: Require the entire PHP and MySQL matrix to pass
+        env:
+          MATRIX_RESULT: ${{ needs.backend_matrix.result }}
+        run: test "$MATRIX_RESULT" = success
+
+  frontend:
+    runs-on: ubuntu-24.04
+    needs: frontend_matrix
+    if: ${{ always() }}
+    steps:
+      - name: Require both Node versions to pass
+        env:
+          MATRIX_RESULT: ${{ needs.frontend_matrix.result }}
+        run: test "$MATRIX_RESULT" = success
 
   e2e:
     # Playwright 1.60 does not support Ubuntu 26.04 used by ubuntu-latest.
