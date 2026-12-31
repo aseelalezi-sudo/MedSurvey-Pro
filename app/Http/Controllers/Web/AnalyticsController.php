@@ -238,14 +238,15 @@ class AnalyticsController
 
     private function getMonthlyTrend(Request $request, $user): array
     {
+        $currentMonthStart = now()->startOfMonth();
+
         $months = collect(range(5, 0))
-            ->map(function (int $monthsAgo): array {
-                $start = now()->subMonths($monthsAgo)->startOfMonth();
-                $end = now()->subMonths($monthsAgo)->endOfMonth();
+            ->map(function (int $monthsAgo) use ($currentMonthStart): array {
+                $start = $currentMonthStart->copy()->subMonths($monthsAgo);
 
                 return [
                     'start' => $start,
-                    'end' => $end,
+                    'end' => $start->copy()->endOfMonth(),
                     'month' => $start->format('Y-m'),
                     'label' => $start->locale(app()->getLocale())->shortMonthName,
                     'year' => $start->year,

@@ -512,6 +512,11 @@ class DashboardAjaxFilterTest extends TestCase
 
     public function test_reports_monthly_trend_returns_aggregated_month_buckets(): void
     {
+        $this->travelTo(now()->setDate(2026, 12, 31)->setTime(12, 0));
+
+        $currentMonthStart = now()->startOfMonth();
+        $previousMonthStart = $currentMonthStart->copy()->subMonth();
+
         $survey = Survey::query()->first();
         if (! $survey) {
             $survey = Survey::query()->create([
@@ -551,7 +556,7 @@ class DashboardAjaxFilterTest extends TestCase
             'patientName' => 'Monthly Trend Current One',
             'department' => $department,
             'overallScore' => 100,
-            'submittedAt' => now()->startOfMonth()->addDays(2),
+            'submittedAt' => $currentMonthStart->copy()->addDays(2),
         ]);
 
         $currentTwo = SurveyResponse::query()->create([
@@ -561,7 +566,7 @@ class DashboardAjaxFilterTest extends TestCase
             'patientName' => 'Monthly Trend Current Two',
             'department' => $department,
             'overallScore' => 60,
-            'submittedAt' => now()->startOfMonth()->addDays(3),
+            'submittedAt' => $currentMonthStart->copy()->addDays(3),
         ]);
 
         $previous = SurveyResponse::query()->create([
@@ -571,7 +576,7 @@ class DashboardAjaxFilterTest extends TestCase
             'patientName' => 'Monthly Trend Previous',
             'department' => $department,
             'overallScore' => 75,
-            'submittedAt' => now()->subMonth()->startOfMonth()->addDays(2),
+            'submittedAt' => $previousMonthStart->copy()->addDays(2),
         ]);
 
         SurveyAnswer::query()->create([
@@ -610,8 +615,8 @@ class DashboardAjaxFilterTest extends TestCase
 
         $this->assertCount(6, $trendData);
 
-        $currentMonth = collect($trendData)->firstWhere('month', now()->format('Y-m'));
-        $previousMonth = collect($trendData)->firstWhere('month', now()->subMonth()->format('Y-m'));
+        $currentMonth = collect($trendData)->firstWhere('month', $currentMonthStart->format('Y-m'));
+        $previousMonth = collect($trendData)->firstWhere('month', $previousMonthStart->format('Y-m'));
 
         $this->assertNotNull($currentMonth);
         $this->assertNotNull($previousMonth);

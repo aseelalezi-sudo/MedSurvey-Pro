@@ -25,3 +25,4 @@ Dockerfile text eol=lf
 *.pdf binary
 *.zip binary
 *.gz binary
+/mobile/android/gradlew text eol=lf
