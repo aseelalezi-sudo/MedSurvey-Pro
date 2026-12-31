@@ -512,6 +512,8 @@ class DashboardAjaxFilterTest extends TestCase
 
     public function test_reports_monthly_trend_returns_aggregated_month_buckets(): void
     {
+        $this->travelTo(now()->setDate(2026, 12, 31)->setTime(12, 0));
+
         $currentMonthStart = now()->startOfMonth();
         $previousMonthStart = $currentMonthStart->copy()->subMonth();
 

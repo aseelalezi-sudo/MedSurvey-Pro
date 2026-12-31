@@ -64,7 +64,7 @@ for (const viewport of [
       await expect(page.locator('body')).toContainText('Browser department B');
       await expect(page.locator('body')).not.toContainText('Browser department A');
       await context.setOffline(true);
-      await page.goto('/dashboard/responses');
+      await page.reload();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('الاتصال غير متاح');
       await expect(page.locator('form, table')).toHaveCount(0);
     });
